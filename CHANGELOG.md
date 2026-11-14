@@ -1,3 +1,7 @@
+## [Unreleased]
+### Fixed
+- `RangeHandler.ForceCalculateRange()` called from another component's `Start` before the handler's own `Start` no longer skips the calculation: the `RangeChecker` is resolved on demand
+
 ## [1.0.4] - 2026-07-07
 ### Fixed
 - Trigger-only interactables (no Condition) now fire Enter/Exit effects

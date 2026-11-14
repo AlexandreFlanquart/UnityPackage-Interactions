@@ -67,8 +67,7 @@ namespace MyUnityPackage.Interactions
         /// <summary>Initialize: register automatically if set to Auto mode</summary>
         void Start()
         {
-            rangeChecker = ServiceLocator.GetService<RangeChecker>();
-            if (rangeChecker == null)
+            if (!TryResolveRangeChecker())
             {
                 MUPLogger.Warning($"RangeHandler on '{gameObject.name}': no RangeChecker found in scene.", this);
                 return;
@@ -104,6 +103,15 @@ namespace MyUnityPackage.Interactions
             }
         }
 
+        // Resolved on demand: another component's Start may call this handler before its own Start runs.
+        // RangeChecker registers in Awake, so it is available as soon as any Start executes.
+        private bool TryResolveRangeChecker()
+        {
+            if (rangeChecker == null)
+                rangeChecker = ServiceLocator.GetService<RangeChecker>();
+            return rangeChecker != null;
+        }
+
         /// <summary>Register this handler with RangeChecker to start receiving distance updates</summary>
         public void RegisterToRangeChecker()
         {
@@ -119,7 +127,7 @@ namespace MyUnityPackage.Interactions
         /// <summary>Force RangeChecker to immediately calculate distance (useful for initialization)</summary>
         public void ForceCalculateRange()
         {
-            if (rangeChecker == null)
+            if (!TryResolveRangeChecker())
             {
                 MUPLogger.Warning($"RangeHandler on '{gameObject.name}': ForceCalculateRange() called before RangeChecker is available.", this);
                 return;
