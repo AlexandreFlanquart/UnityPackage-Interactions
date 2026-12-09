@@ -287,8 +287,9 @@ namespace MyUnityPackage.Interactions
             {
                 OnEnter();
             }
-            // If conditions failed, exit the interaction zone
-            else if (!conditionMet && state == LifecycleState.Entered)
+            // Exit only when a required condition fails: a non-required one dropping
+            // blocks interaction but must not cancel the enter effects
+            else if (!conditionMet && state == LifecycleState.Entered && !isRequiredConditionsActives)
             {
                 OnExit();
             }
