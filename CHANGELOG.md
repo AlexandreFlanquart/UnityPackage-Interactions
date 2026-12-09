@@ -1,7 +1,10 @@
-## [Unreleased]
+## [1.0.5] - 2026-12-09
 ### Fixed
 - `RangeHandler.ForceCalculateRange()` called from another component's `Start` before the handler's own `Start` no longer skips the calculation: the `RangeChecker` is resolved on demand
 - A non-required condition (`requiredForEffects = false`) that stops being met no longer fires Exit while the required conditions still hold (e.g. outline range wider than interaction range, range + hover)
+
+### Added
+- 2D sample `Interaction2DEffectRange+C_KeyboardRange`: effect range wider than the interaction range (required + non-required `ConditionRange`)
 
 ## [1.0.4] - 2026-07-07
 ### Fixed
