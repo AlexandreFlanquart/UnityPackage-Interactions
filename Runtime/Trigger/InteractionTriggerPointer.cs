@@ -27,12 +27,14 @@ namespace MyUnityPackage.Interactions
     /// </summary>
     public class InteractionTriggerPointer : AInteractionTrigger, IPointerClickHandler
     {
+#pragma warning disable CS0067 // A click has no enter or exit phase
         /// <summary>Event fired when player clicks on this object (not used for pointer triggers)</summary>
         public override event Action onEnter;
-        
+
         /// <summary>Event fired when player stops clicking (not used for pointer triggers)</summary>
         public override event Action onExit;
-        
+#pragma warning restore CS0067
+
         /// <summary>Event fired when player clicks on this object</summary>
         public override event Action onInteract;
 

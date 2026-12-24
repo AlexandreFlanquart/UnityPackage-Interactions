@@ -28,6 +28,12 @@ namespace MyUnityPackage.Interactions
         /// <summary>Invoked when player actively interacts with the object (click, collision, etc.)</summary>
         public abstract event Action onInteract;
 
+        /// <summary>
+        /// Whether the player is inside this trigger. Null (default) for a trigger that does not track a presence
+        /// (click, key press...): the conditions alone then decide when the interaction is entered.
+        /// </summary>
+        public virtual bool? IsPlayerInside => null;
+
         /// <summary>Returns true if the GameObject's layer is included in the given mask. Shared filter for physics-based triggers.</summary>
         protected static bool IsInLayerMask(GameObject go, LayerMask mask)
         {
