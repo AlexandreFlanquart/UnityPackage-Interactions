@@ -1,7 +1,6 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using MyUnityPackage.Toolkit;    
+using MyUnityPackage.Toolkit;
 
 namespace MyUnityPackage.Interactions
 {
@@ -11,7 +10,7 @@ namespace MyUnityPackage.Interactions
     /// 
     /// Workflow:
     /// 1. RangeHandler objects register themselves with AddRangeElement()
-    /// 2. RangeChecker runs a coroutine that periodically checks distances
+    /// 2. RangeChecker periodically checks distances while it is active
     /// 3. For each RangeHandler, calculates distance and calls CheckRange()
     /// 4. Only recalculates when player position changes (optimization)
     /// 
@@ -22,7 +21,7 @@ namespace MyUnityPackage.Interactions
     /// 
     /// Setup:
     /// - Add to an empty GameObject in your scene
-    /// - Assign the player transform
+    /// - Assign the player transform, or call SetPlayer() if the player is spawned at runtime
     /// - Adjust checkFrequency if needed (0.1s = 10 checks per second by default)
     /// </summary>
     public class RangeChecker : MonoBehaviour
@@ -39,6 +38,12 @@ namespace MyUnityPackage.Interactions
         /// <summary>List of all registered RangeHandler objects to check distances for</summary>
         private List<RangeHandler> rangeHandlers = new List<RangeHandler>();
 
+        /// <summary>False after StopCalculating()</summary>
+        private bool isCalculating = true;
+
+        /// <summary>Time.time of the next periodic check</summary>
+        private float nextCheckTime;
+
         /// <summary>Force next check even if player hasn't moved (useful for initialization)</summary>
         public bool forceCheck = false;
 
@@ -47,38 +52,42 @@ namespace MyUnityPackage.Interactions
             ServiceLocator.AddService<RangeChecker>(gameObject, true);
         }
 
-        /// <summary>Begin distance checking coroutine on scene start</summary>
         void Start()
         {
-            StartCalculating();
+            if (player == null)
+                MUPLogger.Warning($"RangeChecker on '{gameObject.name}': no player assigned — nobody is in range until SetPlayer() is called.", this);
         }
 
-        /// <summary>Start the periodic distance checking coroutine</summary>
+        void Update()
+        {
+            if (!isCalculating || Time.time < nextCheckTime) return;
+
+            nextCheckTime = Time.time + checkFrequency;
+            CalculateRange();
+        }
+
+        /// <summary>Resume the periodic distance checks after StopCalculating() (they run by default)</summary>
         public void StartCalculating()
         {
-            StartCoroutine(Calculating());
+            isCalculating = true;
         }
 
-        /// <summary>Stop the periodic distance checking coroutine</summary>
+        /// <summary>Stop the periodic distance checks until StartCalculating() is called</summary>
         public void StopCalculating()
         {
-            StopAllCoroutines();
+            isCalculating = false;
         }
 
         /// <summary>
-        /// Coroutine that periodically checks all RangeHandler distances.
-        /// Runs continuously at the configured checkFrequency interval.
+        /// Change the tracked player (spawned or swapped at runtime) and update every range at once.
+        /// With null, every handler goes out of range. With an inactive player, the ranges are updated once it is active.
         /// </summary>
-        private IEnumerator Calculating()
+        /// <param name="newPlayer">Transform of the new player, or null if there is none</param>
+        public void SetPlayer(Transform newPlayer)
         {
-            // Cache the wait: allocating a new WaitForSeconds every tick for the whole
-            // scene lifetime is avoidable GC pressure.
-            var wait = new WaitForSeconds(checkFrequency);
-            while (true)
-            {
-                CalculateRange();
-                yield return wait;
-            }
+            player = newPlayer;
+            forceCheck = true;
+            CalculateRange();
         }
 
         /// <summary>
@@ -91,7 +100,7 @@ namespace MyUnityPackage.Interactions
             if (!rangeHandlers.Contains(rangeHandler))
             {
                 rangeHandlers.Add(rangeHandler);
-                CalculateRange(rangeHandler);
+                if (player != null) CalculateRange(rangeHandler);
             }
         }
 
@@ -115,21 +124,28 @@ namespace MyUnityPackage.Interactions
         /// </summary>
         private void CalculateRange()
         {
-            // Skip if player is not assigned or not active in scene
-            if (player == null || !player.gameObject.activeInHierarchy) return;
+            // Never assigned, or destroyed: nobody can be in range
+            bool hasPlayer = player != null;
+            if (hasPlayer && !player.gameObject.activeInHierarchy) return;
 
             // Recalculate every handler if the player moved or force flag is set;
             // moving-target handlers (e.g. patrolling NPCs) are recalculated regardless.
-            bool shouldForceAll = currentPlayerPos != player.position || forceCheck;
+            bool shouldForceAll = forceCheck || (hasPlayer && currentPlayerPos != player.position);
             forceCheck = false;
+            if (hasPlayer) currentPlayerPos = player.position;
 
             for (int i = rangeHandlers.Count - 1; i >= 0; i--)
             {
-                if (rangeHandlers[i] == null) { rangeHandlers.RemoveAt(i); continue; }
-                if (shouldForceAll || rangeHandlers[i].IsMovingTarget)
-                {
-                    CalculateRange(rangeHandlers[i]);
-                }
+                // A range event may have unregistered several handlers at once (e.g. a room being closed)
+                if (i >= rangeHandlers.Count) continue;
+
+                RangeHandler handler = rangeHandlers[i];
+                if (handler == null) { rangeHandlers.RemoveAt(i); continue; }
+                // Registered in Manual mode, then disabled: it already told its listeners it left the range
+                if (!handler.isActiveAndEnabled) continue;
+
+                if (player == null) handler.SetInRange(false);
+                else if (shouldForceAll || handler.IsMovingTarget) CalculateRange(handler);
             }
         }
 
@@ -146,9 +162,6 @@ namespace MyUnityPackage.Interactions
                 return;
             }
 
-            // Cache current player position
-            currentPlayerPos = player.position;
-            
             // Calculate distance between player and this handler's center
             float dist = Vector3.Distance(player.position, pRangeHandler.Center.position);
             

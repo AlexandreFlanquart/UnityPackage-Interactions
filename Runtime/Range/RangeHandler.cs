@@ -88,6 +88,11 @@ namespace MyUnityPackage.Interactions
             {
                 RegisterToRangeChecker();
             }
+            else
+            {
+                // Still registered, but skipped while disabled: catch up even if the player does not move
+                rangeChecker.forceCheck = true;
+            }
         }
 
         /// <summary>Unregister when disabled to stop receiving distance checks</summary>
@@ -97,7 +102,7 @@ namespace MyUnityPackage.Interactions
             // a Manual handler being disabled still needs to tell ConditionRange/effects it left range.
             SetInRange(false);
 
-            if (rangeCheckerRegisterType == RangeCheckerRegisterType.Auto && rangeChecker != null)
+            if (rangeCheckerRegisterType == RangeCheckerRegisterType.Auto)
             {
                 UnregisterFromRangeChecker();
             }
@@ -115,13 +120,18 @@ namespace MyUnityPackage.Interactions
         /// <summary>Register this handler with RangeChecker to start receiving distance updates</summary>
         public void RegisterToRangeChecker()
         {
+            if (!TryResolveRangeChecker())
+            {
+                MUPLogger.Warning($"RangeHandler on '{gameObject.name}': RegisterToRangeChecker() found no RangeChecker.", this);
+                return;
+            }
             rangeChecker.AddRangeElement(this);
         }
 
         /// <summary>Unregister from RangeChecker to stop receiving distance updates</summary>
         public void UnregisterFromRangeChecker()
         {
-            rangeChecker.RemoveRangeElement(this);
+            if (rangeChecker != null) rangeChecker.RemoveRangeElement(this);
         }
 
         /// <summary>Force RangeChecker to immediately calculate distance (useful for initialization)</summary>

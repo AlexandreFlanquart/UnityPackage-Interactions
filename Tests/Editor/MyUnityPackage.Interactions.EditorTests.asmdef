@@ -1,0 +1,32 @@
+{
+    "name": "MyUnityPackage.Interactions.EditorTests",
+    "rootNamespace": "",
+    "references": [
+        "MyUnityPackage.Interactions",
+        "MyUnityPackage.Toolkit",
+        "Unity.InputSystem",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "",
+            "define": "MUP_INPUTSYSTEM"
+        }
+    ],
+    "noEngineReferences": false
+}
