@@ -27,6 +27,9 @@ namespace MyUnityPackage.Interactions
         
         /// <summary>How long to wait (in seconds) before the action completes. Controls interaction duration</summary>
         [SerializeField] protected float actionDelay = 1f;
+
+        /// <summary>Delay in progress, ends the interaction</summary>
+        private Coroutine waitDelay;
        
         /// <summary>Called by AInteractable during initialization. Sets up interaction callback</summary>
         protected override void Init()
@@ -38,11 +41,15 @@ namespace MyUnityPackage.Interactions
         /// <summary>Called when player interacts. Invokes the action event and starts the delay timer</summary>
         public void StartSimpleAction()
         {
-            if (gameObject.activeInHierarchy)
-            {
-                OnInteractionStarted?.Invoke();
-                StartCoroutine(WaitDelay(actionDelay));
-            }
+            if (!gameObject.activeInHierarchy) return;
+
+            OnInteractionStarted?.Invoke();
+            // The event may have deactivated this object
+            if (!gameObject.activeInHierarchy) return;
+
+            // The delay of an interaction interrupted by Disable() must not end this one
+            if (waitDelay != null) StopCoroutine(waitDelay);
+            waitDelay = StartCoroutine(WaitDelay(actionDelay));
         }
 
         /// <summary>

@@ -98,14 +98,28 @@ namespace MyUnityPackage.Interactions
         /// <summary>True after Start() has run — used to guard OnEnable re-subscription</summary>
         private bool hasInitialized = false;
 
+        /// <summary>Enable() / Disable() received while this component could not apply it (before Start(), or inactive). Null: nothing asked</summary>
+        private bool? requestedEnable;
+
+        /// <summary>Pending activation (see delay), stopped by Disable() and OnDisable()</summary>
+        private Coroutine activation;
+
         /// <summary>Time.time when the current interaction started — used to diagnose interactions stuck because EndInteraction() was never called</summary>
         private float interactionStartTime;
 
         /// <summary>How long an interaction may run before a blocked re-interact logs a "stuck?" warning</summary>
         private const float StuckInteractionWarningDelay = 30f;
 
-        /// <summary>When should this interaction become active</summary>
+        /// <summary>
+        /// When should this interaction become active.
+        /// OnStart: at the first Start() and at every reactivation. OnEnable: at every reactivation, but not the first time.
+        /// Manual: only through Enable().
+        /// </summary>
         private enum ActivationType { OnStart, OnEnable, Manual }
+
+        /// <summary>A trigger that knows where the player is decides; otherwise the conditions are enough to enter</summary>
+        private bool CanEnterFromConditions =>
+            (interactionTrigger != null ? interactionTrigger.IsPlayerInside : null) ?? hasConditions;
 
         /// <summary>
         /// Checks if all conditions are currently satisfied (for any condition type).
@@ -193,18 +207,23 @@ namespace MyUnityPackage.Interactions
             // Activation happens last: Enable() can run synchronously (delay == 0), so
             // everything it may rely on (Init()'s subscriptions, SubscribeEvents()) must
             // already be in place before it fires.
-            if (activationType == ActivationType.OnStart) StartCoroutine(ActiveAfterDelay());
+            if (requestedEnable == true) Enable();
+            else if (requestedEnable == null && activationType == ActivationType.OnStart) StartActivation();
+            requestedEnable = null;
         }
 
         /// <summary>
         /// Re-subscribe to events and re-activate when GameObject is re-enabled.
-        /// Activates for OnStart and OnEnable types. Manual type requires explicit Enable() call.
+        /// Activates for OnStart and OnEnable types. Manual type requires explicit Enable() call,
+        /// which may have been received while the GameObject was inactive.
         /// </summary>
         protected virtual void OnEnable()
         {
             if (!hasInitialized) return;
             SubscribeEvents();
-            if (activationType != ActivationType.Manual) StartCoroutine(ActiveAfterDelay());
+            if (requestedEnable == true) Enable();
+            else if (activationType != ActivationType.Manual) StartActivation();
+            requestedEnable = null;
         }
 
         /// <summary>
@@ -216,14 +235,18 @@ namespace MyUnityPackage.Interactions
         /// </summary>
         protected virtual void OnDisable()
         {
+            // State first: an exit effect calling Disable() must not exit a second time
+            bool mustExit = state == LifecycleState.Entered || state == LifecycleState.Interacting;
+            state = LifecycleState.Disabled;
+
             // If disabled while player was in zone or mid-interaction, fire exit effects cleanly
-            if (state == LifecycleState.Entered || state == LifecycleState.Interacting)
+            if (mustExit)
             {
                 FireEffects(e => e.ExitEffect());
                 onExitAction?.Invoke();
             }
 
-            state = LifecycleState.Disabled;
+            StopActivation();
             UnsubscribeEvents();
         }
 
@@ -272,7 +295,7 @@ namespace MyUnityPackage.Interactions
         /// Determines if interaction should enter/exit/interact states based on current condition status.
         ///
         /// Logic:
-        /// - If conditions become ready AND we're idle: Enter state
+        /// - If conditions become ready AND we're idle AND the trigger does not say the player is outside: Enter state
         /// - If required conditions fail AND we're in enter state: Exit state
         /// - If all conditions ready AND already in enter state AND no trigger: Interact state
         /// </summary>
@@ -283,7 +306,7 @@ namespace MyUnityPackage.Interactions
             isRequiredConditionsActives = IsRequiredConditionsActives;
 
             // If conditions became ready, enter the interaction zone
-            if (conditionMet && state == LifecycleState.Ready && isRequiredConditionsActives)
+            if (conditionMet && state == LifecycleState.Ready && isRequiredConditionsActives && CanEnterFromConditions)
             {
                 OnEnter();
             }
@@ -350,6 +373,8 @@ namespace MyUnityPackage.Interactions
                 return;
             }
             if (state != LifecycleState.Ready && state != LifecycleState.Entered) return;
+            // Used up, but back to Ready through an explicit OnExit()
+            if (once && hasCompletedOnce) return;
             if (!isConditionsReady) return;
 
             // State first: acts as the re-entrancy lock for the whole method.
@@ -379,6 +404,8 @@ namespace MyUnityPackage.Interactions
         public void OnEnter()
         {
             if (state != LifecycleState.Ready) return;
+            // Used up, but back to Ready through an explicit OnExit()
+            if (once && hasCompletedOnce) return;
 
             state = LifecycleState.Entered;
             FireEffects(e => e.EnterEffect());
@@ -443,9 +470,11 @@ namespace MyUnityPackage.Interactions
         /// <summary>
         /// Called by derived classes when interaction completes.
         /// Starts the EndInteractionCoroutine to handle cleanup.
+        /// Ignored if no interaction is running (e.g. the GameObject was deactivated meanwhile).
         /// </summary>
         protected void EndInteraction()
         {
+            if (state != LifecycleState.Interacting) return;
             StartCoroutine(EndInteractionCoroutine());
         }
 
@@ -454,11 +483,17 @@ namespace MyUnityPackage.Interactions
         /// Fires ActivateEffect() on all effects.
         /// Ignored if already enabled, or if a "once" interaction has been used up
         /// (call ResetInteractionState() first to re-arm it).
+        /// Before Start() or on an inactive object, it is applied as soon as this interaction can run.
         /// </summary>
         public virtual void Enable()
         {
             if (once && hasCompletedOnce) return;
             if (state != LifecycleState.Disabled) return;
+            if (!hasInitialized || !isActiveAndEnabled)
+            {
+                requestedEnable = true;
+                return;
+            }
 
             state = LifecycleState.Ready;
             FireEffects(e => e.ActivateEffect());
@@ -467,6 +502,7 @@ namespace MyUnityPackage.Interactions
             if (state != LifecycleState.Ready) return;
 
             onEnableAction?.Invoke();
+            if (state == LifecycleState.Disabled) return;
 
             // Defer condition check to next frame so all component OnEnable() calls
             // have completed (RangeHandler re-registers and forces a fresh distance calc)
@@ -481,14 +517,14 @@ namespace MyUnityPackage.Interactions
             CheckIfAlreadyReady();
         }
 
-        /// check if condition is already ready
+        /// <summary>Enters (or interacts, without a trigger) if the conditions are already met and the player already inside</summary>
         public void CheckIfAlreadyReady()
         {
             if (isConditionsReady && !hasTrigger)
             {
                 OnInteract();
             }
-            else if (isRequiredConditionsActives && hasConditions)
+            else if (isRequiredConditionsActives && CanEnterFromConditions)
             {
                 OnEnter();
             }
@@ -498,9 +534,13 @@ namespace MyUnityPackage.Interactions
         /// Disable this interaction: make it unavailable to the player.
         /// Fires exit effects first if currently entered/mid-interaction (mirrors OnDisable()),
         /// then DeactivateEffect() on all effects. Safe to call from any state.
+        /// Also cancels an activation still waiting for its delay, or for Start().
         /// </summary>
         public virtual void Disable()
         {
+            requestedEnable = hasInitialized ? null : false;
+            StopActivation();
+
             // Fire exit effects first if disabling while entered/mid-interaction,
             // so visuals/UI tied to EnterEffect are cleanly turned off.
             if (state == LifecycleState.Entered || state == LifecycleState.Interacting)
@@ -526,14 +566,27 @@ namespace MyUnityPackage.Interactions
         }
 
         /// <summary>
-        /// Wait for the configured delay, then enable the interaction.
+        /// Enable the interaction after the configured delay.
         /// If delay is 0, Enable() is called synchronously (no frame deferral)
         /// so that trigger re-fires in the same frame find the interaction enabled.
         /// </summary>
+        private void StartActivation()
+        {
+            if (delay > 0) activation = StartCoroutine(ActiveAfterDelay());
+            else Enable();
+        }
+
+        private void StopActivation()
+        {
+            if (activation == null) return;
+            StopCoroutine(activation);
+            activation = null;
+        }
+
         private IEnumerator ActiveAfterDelay()
         {
-            if (delay > 0)
-                yield return new WaitForSeconds(delay);
+            yield return new WaitForSeconds(delay);
+            activation = null;
             Enable();
         }
 
