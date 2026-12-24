@@ -48,16 +48,19 @@ namespace MyUnityPackage.Interactions
         /// <summary>
         /// Called by derived classes when the condition state changes.
         /// Broadcasts the state change to all subscribers (mainly AInteractable components listening for condition changes).
+        /// Update the state read by EvaluateCondition() first: subscribers receive CheckCondition(), so that
+        /// an inverted condition (shouldBeTrue = false) tells them the same thing as when they read it.
         /// </summary>
-        /// <param name="conditionMet">True if condition is now satisfied, false if not</param>
+        /// <param name="conditionMet">New state of the condition, before inversion (not sent as is)</param>
         protected virtual void OnConditionMet(bool conditionMet)
         {
-            onConditionMet?.Invoke(conditionMet);
+            onConditionMet?.Invoke(CheckCondition());
         }
 
         /// <summary>
         /// Resets isReady to false and notifies listeners, but only if it was previously true
-        /// (avoids a spurious notify). Call this from OnDisable() in derived classes that track
+        /// (avoids a spurious notify). Listeners always receive false: turning a condition off, even an
+        /// inverted one, never enters an interaction. Call this from OnDisable() in derived classes that track
         /// an external enter/exit state (proximity, hover, etc.) so listeners aren't left with a
         /// stale "condition met" state once this condition stops being able to update itself.
         /// </summary>
@@ -66,7 +69,7 @@ namespace MyUnityPackage.Interactions
             if (isReady)
             {
                 isReady = false;
-                OnConditionMet(false);
+                onConditionMet?.Invoke(false);
             }
         }
     }

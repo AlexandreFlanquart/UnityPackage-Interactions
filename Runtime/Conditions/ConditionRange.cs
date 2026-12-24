@@ -69,10 +69,10 @@ namespace MyUnityPackage.Interactions
             OnConditionMet(isReady);
         }
 
-        /// <summary>Returns whether player is currently within range, read directly from RangeHandler</summary>
+        /// <summary>Returns whether player is currently within range. Not read from RangeHandler: once disabled, this condition is no longer met</summary>
         protected override bool EvaluateCondition()
         {
-            return rangeHandler != null && rangeHandler.InRange;
+            return isReady;
         }
     }
 }
