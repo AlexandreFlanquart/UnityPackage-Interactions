@@ -12,6 +12,8 @@ This package depends on **[UnityPackage-Toolkit](https://github.com/AlexandreFla
 **Install the Toolkit package first**, otherwise this package will not compile.
 (The dependency cannot be declared in `package.json` because Unity Package Manager does not resolve git URL dependencies automatically.)
 
+The **Input System** is optional: it is only needed for the action of `InteractionTriggerInput` and for the samples.
+
 ## How to use
 
 ### Creating an Interactable Object
@@ -37,6 +39,12 @@ Once your scripts are created:
 - **Effects** execute the defined actions (animations, color changes, events, etc.)
 - The derived script handles callbacks (`onEnterAction`, `onInteractAction`, `onExitAction`)
 
+### Come closer, then press a key
+
+Use `InteractionTriggerInput` as the trigger, with an Input System action. Detect the player either with a zone (`Zone` field) or with a `ConditionRange`. A touch button calls `InteractionTriggerInput.Interact()`.
+
+More details in [Interactions](Docs/Interactions.md), [Conditions](Docs/Conditions.md) and [Effects](Docs/Effects.md).
+
 ## 📦 How to install in Unity
 This guide explains how to install this Unity package using the **Unity Package Manager**.
 
@@ -54,7 +62,7 @@ This guide explains how to install this Unity package using the **Unity Package 
 
 ### 🔹 3. Install a Specific Version (Optional)
 If you want to install a specific release, **append the tag** at the end of the URL: <br>
-https://github.com/AlexandreFlanquart/UnityPackage-Interactions.git#v1.0.0
+https://github.com/AlexandreFlanquart/UnityPackage-Interactions.git#v1.0.6
 
 This ensures you get the exact version you need.
 

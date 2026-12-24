@@ -11,12 +11,11 @@ Conditions are checks that must be satisfied before an interaction occurs.
 
 - **`shouldBeTrue`** : Inverts the logic (useful for "NOT" conditions)
 
-- **`isReady`** : Current state of the condition
+- **`isReady`** : Current state of the condition, before the `shouldBeTrue` inversion
 
 ## Notify Changes
 
-When the state changes, call `OnConditionMet(bool)` :
-
+When the state read by `EvaluateCondition()` has changed, call `OnConditionMet(bool)`. Give it the state before inversion: listeners receive the result of `CheckCondition()`, with `shouldBeTrue` applied.
 
 
 ## Example: Inventory Condition
@@ -32,9 +31,12 @@ public class InventoryCondition : ACondition
     void OnEnable()
     {
         if (inventory == null)
-            inventory = FindObjectOfType<Inventory>();
-        if (inventory != null)
-            inventory.onInventoryChanged += CheckInventory;
+            inventory = FindAnyObjectByType<Inventory>();
+        if (inventory == null) return;
+
+        inventory.onInventoryChanged += CheckInventory;
+        // The inventory may have changed while this condition was disabled
+        CheckInventory();
     }
     
     void OnDisable()
@@ -49,13 +51,12 @@ public class InventoryCondition : ACondition
     
     protected override bool EvaluateCondition()
     {
-        if (inventory == null) return false;
-        return inventory.HasObject(objectName, requiredQuantity);
+        return isReady;
     }
     
     private void CheckInventory()
     {
-        bool satisfied = CheckCondition();
+        bool satisfied = inventory.HasObject(objectName, requiredQuantity);
         if (isReady != satisfied)
         {
             isReady = satisfied;
@@ -68,7 +69,8 @@ public class InventoryCondition : ACondition
 ## Best Practices
 
 ✅ Notify only when the state **actually changes**  
+✅ Store the state in `isReady` and return it from `EvaluateCondition()`: once disabled, the condition is then no longer met  
 ✅ Check for null references  
 ✅ Unsubscribe from events in `OnDisable()`  
-✅ Call `ResetReadyState()` in `OnDisable()` — it resets `isReady` and notifies listeners only if the condition was met (no spurious notify)  
+✅ Call `ResetReadyState()` in `OnDisable()` — it resets `isReady` and notifies listeners only if it was true. Turning a condition off, even an inverted one, never enters an interaction  
 ✅ Avoid expensive calculations in `EvaluateCondition()`
