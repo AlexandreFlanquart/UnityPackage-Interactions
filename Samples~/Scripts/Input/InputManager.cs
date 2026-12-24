@@ -14,7 +14,6 @@ public class InputManager : MonoBehaviour
 {
     public event Action<Vector2> OnPressDirection;
     public event Action<Vector2> OnLookDirection;
-    public event Action OnPressInteract;
 
     private PlayerControls playerControls;
     private PlayerInput playerInput;
@@ -38,7 +37,6 @@ public class InputManager : MonoBehaviour
         playerControls.Player.Move.canceled += MovementCanceled;
         playerControls.Player.Look.performed += LookPerformed;
         playerControls.Player.Look.canceled += LookCanceled;
-        playerControls.Player.Interact.performed += InteractPerformed;
     }
 
     public static InputManager GetInstance()
@@ -67,12 +65,6 @@ public class InputManager : MonoBehaviour
     {
         //Debug.Log("look Canceled");
         lookInput = Vector2.zero;
-    }
-
-    private void InteractPerformed(InputAction.CallbackContext context)
-    {
-        Debug.Log("Interact Performed");
-        OnPressInteract?.Invoke();
     }
 
     private void FixedUpdate()

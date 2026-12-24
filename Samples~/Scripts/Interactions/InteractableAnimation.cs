@@ -83,16 +83,6 @@ namespace MyUnityPackage.Interactions.Samples
             }
         }
 
-        protected override void OnDisable()
-        {
-            base.OnDisable();
-            onEnterAction -= OnStartEnter;
-            onExitAction -= OnStartExit;
-            onInteractAction -= OnStartInteract;
-            onEnableAction -= OnStartEnable;
-            onDisableAction -= OnStartDisable;
-        }
-
         public IEnumerator StopInteraction(float animationTime)
         {
             yield return new WaitForSeconds(animationTime);
