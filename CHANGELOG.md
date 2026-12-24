@@ -1,3 +1,37 @@
+## [1.0.6] - 2026-12-24
+
+⚠️ Breaking (no API removed, three behaviours change):
+- Zone trigger + condition: the enter effects no longer play while the player is outside the zone. Migration: to react to the condition from anywhere, use an interactable without a zone trigger
+- Repeatable zone trigger without a condition: the enter effects play again after the interaction if the player stayed inside (already the case with a condition). Migration: none, unless an `AEffect` must play once per visit
+- `Enable()` before `Start()` or on an inactive object is applied as soon as the interaction can run, and `Disable()` before `Start()` cancels the automatic activation. Both used to be lost or overridden. Migration: remove the workarounds, such as calling `Enable()` one frame later
+
+### Added
+- `InteractionTriggerInput`: come closer, then press a key (Input System action) or a button (`Interact()`). The player is detected by a zone or by a condition such as `ConditionRange` (`Docs/Interactions.md`)
+- `RangeChecker.SetPlayer()`: track a player spawned or replaced at runtime
+- `AInteractionTrigger.IsPlayerInside`: whether the player is inside, `null` for a trigger that does not track a presence
+- Sample prefab `InteractionZone+Key`, and EditMode tests
+
+### Changed
+- `InteractionTriggerZone`, `InteractionTriggerZone2D` and `InteractionTriggerCollider` share the base class `AZoneTrigger`. Prefabs and scenes keep their settings
+- `RangeChecker` logs one warning when it has no player, instead of one per `RangeHandler`
+- Sample: `InteractionTriggerKeyboard` is replaced by `InteractionTriggerInput`, and the 2D player moves with the Input System
+
+### Fixed
+- `RangeChecker`: a range event that unregisters other handlers (e.g. a floor being closed) no longer throws and stops every range check
+- `RangeChecker`: the checks resume after the object is disabled then enabled, and `StartCalculating()` called twice no longer runs them twice
+- `RangeChecker`: `ForceCalculateRange()` on one handler no longer hides the player's move from the others
+- `RangeHandler`: a destroyed player leaves the range, a disabled handler registered manually stays out of range, and `RegisterToRangeChecker()` before `Start()` no longer throws
+- Inverted conditions (`shouldBeTrue` off) enter and exit at the right time
+- `ConditionRange` disabled alone while the player is in range exits the interaction
+- Zones: a player with several colliders enters once and exits with the last one, and a player deactivated or destroyed inside a 3D zone exits
+- Zones: disabling the component turns the zone off (physics still reached it), and enabling it reports a player already inside
+- Exit effects that call `Disable()` while the object is being deactivated no longer play twice
+- `Disable()` during the activation delay cancels the activation, and so does disabling the component
+- A `once` interaction exited by code with `OnExit()` can no longer run twice
+- `SimpleAction`: the delay of an interaction interrupted by `Disable()` no longer ends the next one
+- `EndInteraction()` on an object deactivated meanwhile no longer logs an error
+- Sample: `InteractableAnimation` still reacts after its object is disabled then enabled
+
 ## [1.0.5] - 2026-12-09
 ### Fixed
 - `RangeHandler.ForceCalculateRange()` called from another component's `Start` before the handler's own `Start` no longer skips the calculation: the `RangeChecker` is resolved on demand
@@ -58,7 +92,9 @@
 - Sample
 - Prefab
 
-[1.0.4]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/1.0.4
+[1.0.6]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/v1.0.6
+[1.0.5]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/v1.0.5
+[1.0.4]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/v1.0.4
 [1.0.3]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/1.0.3
 [1.0.2]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/1.0.2
 [1.0.1]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/1.0.1
