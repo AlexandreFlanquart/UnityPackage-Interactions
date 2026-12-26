@@ -1,4 +1,4 @@
-## [Unreleased]
+## [1.0.7] - 2026-12-26
 
 ⚠️ Breaking:
 - `ACondition.OnConditionMet(bool)` keeps its argument as the state of the condition. Migration: pass the state before the `shouldBeTrue` inversion, e.g. `isReady`, never `CheckCondition()`
@@ -133,6 +133,7 @@
 - Sample
 - Prefab
 
+[1.0.7]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/v1.0.7
 [1.0.6]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/v1.0.6
 [1.0.5]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/v1.0.5
 [1.0.4]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/v1.0.4

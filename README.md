@@ -62,7 +62,7 @@ This guide explains how to install this Unity package using the **Unity Package 
 
 ### 🔹 3. Install a Specific Version (Optional)
 If you want to install a specific release, **append the tag** at the end of the URL: <br>
-https://github.com/AlexandreFlanquart/UnityPackage-Interactions.git#v1.0.6
+https://github.com/AlexandreFlanquart/UnityPackage-Interactions.git#v1.0.7
 
 This ensures you get the exact version you need.
 
