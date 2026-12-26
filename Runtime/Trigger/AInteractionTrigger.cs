@@ -19,11 +19,11 @@ namespace MyUnityPackage.Interactions
     /// </summary>
     public abstract class AInteractionTrigger : MonoBehaviour
     {
-        /// <summary>Invoked when player enters trigger area or becomes eligible for interaction</summary>
-        public abstract event Action onEnter;
+        /// <summary>Invoked when player enters trigger area or becomes eligible for interaction. Never by default, e.g. a click has no enter phase</summary>
+        public virtual event Action onEnter { add { } remove { } }
 
-        /// <summary>Invoked when player exits trigger area or is no longer eligible for interaction</summary>
-        public abstract event Action onExit;
+        /// <summary>Invoked when player exits trigger area or is no longer eligible for interaction. Never by default</summary>
+        public virtual event Action onExit { add { } remove { } }
 
         /// <summary>Invoked when player actively interacts with the object (click, collision, etc.)</summary>
         public abstract event Action onInteract;

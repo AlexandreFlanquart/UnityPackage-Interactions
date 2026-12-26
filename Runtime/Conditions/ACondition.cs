@@ -16,13 +16,17 @@ namespace MyUnityPackage.Interactions
     /// </summary>
     public abstract class ACondition : MonoBehaviour
     {
-        /// <summary>Determines if this condition should evaluate to true or false (inverts the check if false). Useful for "NOT" logic</summary>
+        [Tooltip("Unchecked: the condition is inverted (e.g. NOT in range).")]
         [SerializeField] protected bool shouldBeTrue = true;
-        
-        /// <summary>If true, this condition is mandatory for effects to execute. If false, it only blocks interaction but not effect</summary>
+
+        /// <summary>
+        /// If true, EnterEffect waits for this condition. If false, only the interaction does,
+        /// unless no condition of the interactable is required: they then all are
+        /// </summary>
+        [Tooltip("Checked: the enter effects wait for this condition. Unchecked: only the interaction does. If no condition is checked, they all count.")]
         public bool requiredForEffects;
-        
-        /// <summary>Current state of this condition (true = satisfied, false = not satisfied). Updated by derived classes</summary>
+
+        /// <summary>Current state of this condition, before the shouldBeTrue inversion. Updated by OnConditionMet()</summary>
         protected bool isReady = false;
 
         /// <summary>Event fired when this condition's state changes. Parameter: true if condition is now met, false if not met</summary>
@@ -38,29 +42,24 @@ namespace MyUnityPackage.Interactions
             return shouldBeTrue ? result : !result;
         }
 
-        /// <summary>
-        /// Implement the actual condition logic here.
-        /// Return true if the condition is naturally satisfied, false otherwise.
-        /// The shouldBeTrue flag is applied automatically by CheckCondition().
-        /// </summary>
-        protected abstract bool EvaluateCondition();
+        /// <summary>State of the condition, before the shouldBeTrue inversion. Override it only if the state is not kept in isReady</summary>
+        protected virtual bool EvaluateCondition() => isReady;
 
         /// <summary>
-        /// Called by derived classes when the condition state changes.
-        /// Broadcasts the state change to all subscribers (mainly AInteractable components listening for condition changes).
-        /// Update the state read by EvaluateCondition() first: subscribers receive CheckCondition(), so that
-        /// an inverted condition (shouldBeTrue = false) tells them the same thing as when they read it.
+        /// To call when the state of the condition changes: keeps it in isReady, then tells the subscribers
+        /// (mainly AInteractable) the result of CheckCondition(), with shouldBeTrue applied.
         /// </summary>
-        /// <param name="conditionMet">New state of the condition, before inversion (not sent as is)</param>
+        /// <param name="conditionMet">New state of the condition, before inversion</param>
         protected virtual void OnConditionMet(bool conditionMet)
         {
+            isReady = conditionMet;
             onConditionMet?.Invoke(CheckCondition());
         }
 
         /// <summary>
         /// Resets isReady to false and notifies listeners, but only if it was previously true
-        /// (avoids a spurious notify). Listeners always receive false: turning a condition off, even an
-        /// inverted one, never enters an interaction. Call this from OnDisable() in derived classes that track
+        /// (avoids a spurious notify). Listeners always receive false: turning off an inverted condition does not
+        /// enter the interaction, but no longer blocks it. Call this from OnDisable() in derived classes that track
         /// an external enter/exit state (proximity, hover, etc.) so listeners aren't left with a
         /// stale "condition met" state once this condition stops being able to update itself.
         /// </summary>

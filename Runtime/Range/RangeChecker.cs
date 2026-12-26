@@ -17,7 +17,7 @@ namespace MyUnityPackage.Interactions
     /// Optimization:
     /// - Only updates when player actually moves (currentPlayerPos != player.position)
     /// - Configurable check frequency (checkFrequency) to balance performance vs responsiveness
-    /// - Can force immediate check with forceCheck = true or ForceCalculateRange()
+    /// - Can force the next check with forceCheck = true, or measure one handler at once with RangeHandler.ForceCalculateRange()
     /// 
     /// Setup:
     /// - Add to an empty GameObject in your scene
@@ -26,10 +26,10 @@ namespace MyUnityPackage.Interactions
     /// </summary>
     public class RangeChecker : MonoBehaviour
     {    
-        /// <summary>Transform of the player/entity to track distance from</summary>
+        [Tooltip("Player to measure the distances from. Empty: call SetPlayer() once it is spawned.")]
         [SerializeField] private Transform player;
-        
-        /// <summary>How often to check distances (in seconds). Lower = more responsive but more CPU usage</summary>
+
+        [Tooltip("Seconds between two checks. Lower = more responsive but more CPU usage.")]
         [SerializeField] private float checkFrequency = 0.1f;
 
         /// <summary>Cached player position from last check (used to detect movement)</summary>
@@ -45,7 +45,11 @@ namespace MyUnityPackage.Interactions
         private float nextCheckTime;
 
         /// <summary>Force next check even if player hasn't moved (useful for initialization)</summary>
+        [Tooltip("Force the next check even if the player has not moved.")]
         public bool forceCheck = false;
+
+        /// <summary>False without a player, or while it is inactive: nobody is in range</summary>
+        private bool HasPlayer => player != null && player.gameObject.activeInHierarchy;
 
         void Awake()
         {
@@ -80,7 +84,7 @@ namespace MyUnityPackage.Interactions
 
         /// <summary>
         /// Change the tracked player (spawned or swapped at runtime) and update every range at once.
-        /// With null, every handler goes out of range. With an inactive player, the ranges are updated once it is active.
+        /// With null, or while the player is inactive, every handler is out of range.
         /// </summary>
         /// <param name="newPlayer">Transform of the new player, or null if there is none</param>
         public void SetPlayer(Transform newPlayer)
@@ -100,7 +104,7 @@ namespace MyUnityPackage.Interactions
             if (!rangeHandlers.Contains(rangeHandler))
             {
                 rangeHandlers.Add(rangeHandler);
-                if (player != null) CalculateRange(rangeHandler);
+                CalculateRange(rangeHandler);
             }
         }
 
@@ -111,10 +115,7 @@ namespace MyUnityPackage.Interactions
         /// <param name="rangeHandler">The RangeHandler component to remove from monitoring list</param>
         public void RemoveRangeElement(RangeHandler rangeHandler)
         {
-            if (rangeHandlers.Contains(rangeHandler))
-            {
-                rangeHandlers.Remove(rangeHandler);
-            }
+            rangeHandlers.Remove(rangeHandler);
         }
 
         /// <summary>
@@ -124,13 +125,11 @@ namespace MyUnityPackage.Interactions
         /// </summary>
         private void CalculateRange()
         {
-            // Never assigned, or destroyed: nobody can be in range
-            bool hasPlayer = player != null;
-            if (hasPlayer && !player.gameObject.activeInHierarchy) return;
+            bool hasPlayer = HasPlayer;
 
-            // Recalculate every handler if the player moved or force flag is set;
+            // Recalculate every handler if the player moved, is gone, or force flag is set;
             // moving-target handlers (e.g. patrolling NPCs) are recalculated regardless.
-            bool shouldForceAll = forceCheck || (hasPlayer && currentPlayerPos != player.position);
+            bool shouldForceAll = forceCheck || !hasPlayer || currentPlayerPos != player.position;
             forceCheck = false;
             if (hasPlayer) currentPlayerPos = player.position;
 
@@ -144,8 +143,7 @@ namespace MyUnityPackage.Interactions
                 // Registered in Manual mode, then disabled: it already told its listeners it left the range
                 if (!handler.isActiveAndEnabled) continue;
 
-                if (player == null) handler.SetInRange(false);
-                else if (shouldForceAll || handler.IsMovingTarget) CalculateRange(handler);
+                if (shouldForceAll || handler.IsMovingTarget) CalculateRange(handler);
             }
         }
 
@@ -156,9 +154,11 @@ namespace MyUnityPackage.Interactions
         /// <param name="pRangeHandler">The RangeHandler to calculate distance for</param>
         public void CalculateRange(RangeHandler pRangeHandler)
         {
-            if (player == null)
+            if (!HasPlayer)
             {
-                MUPLogger.Warning($"RangeChecker: no player assigned — cannot calculate range for '{pRangeHandler.gameObject.name}'.", this);
+                // Once back, even at the same place, the player must be measured again
+                forceCheck = true;
+                pRangeHandler.SetInRange(false);
                 return;
             }
 

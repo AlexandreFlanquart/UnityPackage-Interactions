@@ -40,6 +40,25 @@ namespace MyUnityPackage.Interactions.Tests
         }
 
         [Test]
+        public void PlayerTeleportedInOneFrame_Exits()
+        {
+            var volume = _zone.gameObject.AddComponent<BoxCollider>();
+            volume.isTrigger = true;
+            Send(_zone, "Awake");
+            var body = Create<BoxCollider>();
+            Physics.SyncTransforms();
+            Send(_zone, "OnTriggerEnter", body);
+            Send(_zone, "FixedUpdate");
+            Assert.AreEqual(0, _exits);
+
+            body.transform.position = new Vector3(1000f, 0f, 0f);
+            Physics.SyncTransforms();
+            Send(_zone, "FixedUpdate");
+
+            Assert.AreEqual(1, _exits);
+        }
+
+        [Test]
         public void Zone2D_PlayerWithTwoColliders_EntersOnce_AndExitsWithTheLastOne()
         {
             var zone = Create<InteractionTriggerZone2D>();

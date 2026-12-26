@@ -4,16 +4,20 @@ Effects are visual, audio, or logic responses during the lifecycle of an interac
 
 ## Lifecycle Methods
 
+All optional: override only the ones you need.
+
 ```csharp
 public class MyEffect : AEffect
 {
     public override void ActivateEffect() { }      // Interaction available
-    public override void DeactivateEffect() { }    // Interaction unavailable
-    public override void EnterEffect() { }         // All conditions required ✓
-    public override void ExitEffect() { }          // Condition fails
+    public override void DeactivateEffect() { }    // Disable() called, or interaction used up
+    public override void EnterEffect() { }         // Player enters + required conditions ✓
+    public override void ExitEffect() { }          // Player leaves, required condition lost, or interaction finished
     public override void InteractEffect() { }      // Player interacts + ALL conditions ✓
 }
 ```
+
+`DeactivateEffect()` does not play when only the GameObject is deactivated, nor when `Disable()` is called on an inactive object.
 
 
 ## Example: Sound Effect
@@ -99,4 +103,5 @@ public class AnimationEffect : AEffect
 ✅ Check for null references before using them  
 ✅ Avoid allocations (use object pools if necessary)  
 ✅ Create reusable and parameterized effects  
-✅ Leave lists empty by default (implement only what is necessary)
+✅ Override only the methods you need  
+✅ Put an effect that calls `Disable()` last in the **Effects** array: the ones after it still play their stage, but after `ExitEffect()` and `DeactivateEffect()`

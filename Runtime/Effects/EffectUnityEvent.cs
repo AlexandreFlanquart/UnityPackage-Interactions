@@ -16,19 +16,19 @@ namespace MyUnityPackage.Interactions
     /// </summary>
     public class EffectUnityEvent : AEffect
     {
-        /// <summary>UnityEvent invoked when interaction becomes enabled/available</summary>
+        [Tooltip("The interaction becomes available.")]
         [SerializeField] private UnityEvent onEnableUEvent;
-        
-        /// <summary>UnityEvent invoked when interaction becomes disabled/unavailable</summary>
+
+        [Tooltip("The interaction is disabled by Disable(), or used up.")]
         [SerializeField] private UnityEvent onDisableUEvent;
-        
-        /// <summary>UnityEvent invoked when conditions for interaction are met (e.g., player enters trigger zone)</summary>
+
+        [Tooltip("The player enters, and the required conditions are met.")]
         [SerializeField] private UnityEvent onEnterUEvent;
-        
-        /// <summary>UnityEvent invoked when conditions for interaction are no longer met (e.g., player exits trigger zone)</summary>
+
+        [Tooltip("The player leaves, a required condition is lost, or an interaction ends.")]
         [SerializeField] private UnityEvent onExitUEvent;
-        
-        /// <summary>UnityEvent invoked when player actively interacts</summary>
+
+        [Tooltip("The player interacts.")]
         [SerializeField] private UnityEvent onInteractUEvent;
 
         /// <summary>Invokes onEnableUEvent</summary>

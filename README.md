@@ -12,7 +12,7 @@ This package depends on **[UnityPackage-Toolkit](https://github.com/AlexandreFla
 **Install the Toolkit package first**, otherwise this package will not compile.
 (The dependency cannot be declared in `package.json` because Unity Package Manager does not resolve git URL dependencies automatically.)
 
-The **Input System** is optional: it is only needed for the action of `InteractionTriggerInput` and for the samples.
+The **Input System** is optional: it is only needed for the action of `InteractionTriggerInput` and for the samples. The samples also need **URP** and **2D Sprite**.
 
 ## How to use
 
@@ -20,7 +20,7 @@ The **Input System** is optional: it is only needed for the action of `Interacti
 
 To create an interactable object, follow these steps:
 
-1. **Create a script** that derives from `AInteractable`
+1. **Add a `SimpleAction`** (UnityEvent + duration), or a script that derives from `AInteractable`
 2. **Add an Effect** - Create a child with a script that derives from `AEffect`
 3. **Add Conditions** - Create child scripts that derive from `ACondition` (optional)
 4. **Add a Trigger** - Create a child script that derives from `AInteractionTrigger` (use a premade one or create a custom implementation)
@@ -50,7 +50,7 @@ This guide explains how to install this Unity package using the **Unity Package 
 
 ### 🔹 1. Open the Package Manager
 1. In Unity, go to the **top menu**.
-2. Click **Window > Package Manager**.
+2. Click **Window > Package Management > Package Manager** (**Window > Package Manager** in older versions).
 3. The **Package Manager** window will open, showing the list of installed packages.
 
 ### 🔹 2. Add the Git Package

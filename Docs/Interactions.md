@@ -29,7 +29,7 @@ public class MonInteraction : AInteractable
 
 | Propriété | Description |
 |-----------|-------------|
-| **ActivationType** | `OnStart` = au démarrage, puis à chaque réactivation du GameObject. `OnEnable` = à chaque réactivation, mais **pas** à la première apparition. `Manual` = uniquement par code (`Enable()`) |
+| **ActivationType** | `OnStart` = au démarrage, puis à chaque réactivation du GameObject. `OnEnable` = à chaque réactivation, mais **pas** à la première apparition. `Manual` = uniquement par code (`Enable()`) ; après une désactivation du GameObject, l'interaction revient comme on l'a laissée |
 | **Delay** | Délai avant activation (en secondes) |
 | **Once** | `true` = une seule fois (définitif, même après un cycle disable/enable — voir `ResetInteractionState()`), `false` = répétable |
 | **Interaction Trigger** | Référence au trigger (voir « Choisir un trigger ») |
@@ -42,37 +42,41 @@ public class MonInteraction : AInteractable
 |---------|------------------|-------------|
 | `InteractionTriggerZone`, `InteractionTriggerZone2D` | Zone physique (`Is Trigger`) | Dès l'entrée |
 | `InteractionTriggerCollider` | Collision 3D | Dès le contact |
-| `InteractionTriggerPointer` | Décidées par les conditions | Clic |
+| `InteractionTriggerPointer` | Décidées par les conditions | Clic gauche ou toucher |
 | `InteractionTriggerInput` | Décidées par la zone assignée, sinon par les conditions | Touche ou bouton |
 | Aucun | Décidées par les conditions | Dès que toutes les conditions sont remplies |
 
 Avec une zone, le joueur doit être dedans : une condition remplie pendant qu'il est loin ne déclenche pas les effets d'entrée. S'il reste dans la zone après une interaction répétable, les effets d'entrée rejouent.
 
-Une zone n'a qu'un seul collider trigger. Si une zone devient active alors que le joueur est déjà dedans (délai, `Enable()` par code), les effets d'entrée jouent, mais l'interaction attend qu'il sorte et rentre.
+Sans zone ni condition, il n'y a pas d'entrée : seuls `InteractEffect` puis `ExitEffect` jouent.
 
-Pour couper une zone 3D, désactivez le trigger ou son GameObject, pas seulement son collider : la physique 3D ne signale alors aucune sortie.
+Une zone n'a qu'un seul collider trigger, sur le même objet que le composant. Si l'interaction devient disponible (délai, `Enable()`, condition remplie) alors que le joueur est déjà dans la zone, les effets d'entrée jouent, mais l'interaction attend qu'il sorte et rentre.
 
 ## S'approcher, puis appuyer sur une touche
 
-1. Ajoutez `InteractionTriggerInput` et assignez-le au champ **Interaction Trigger**.
+1. Ajoutez une `SimpleAction` (décochez **Once** pour pouvoir recommencer) et un `InteractionTriggerInput`, à glisser dans son champ **Interaction Trigger**.
 2. Choisissez comment détecter le joueur :
-   - **par zone** : ajoutez aussi un `InteractionTriggerZone` (ou `Zone2D`) et glissez-le dans le champ **Zone** ;
-   - **par distance** : laissez **Zone** vide et ajoutez une `ConditionRange`.
-3. Assignez l'action de l'Input System dans **Interact Action**. Le composant l'active si personne ne l'a fait et ne la désactive jamais, car elle peut être partagée.
+   - **par zone** : ajoutez un `InteractionTriggerZone` (ou `Zone2D`) et son collider avec **Is Trigger**, puis glissez-le dans le champ **Zone**. Réglez **Layer Mask** sur le layer du joueur (`Nothing` par défaut). Le joueur a un collider et un Rigidbody, ou un CharacterController ;
+   - **par distance** : laissez **Zone** vide. Ajoutez un `RangeHandler` avec **Max Distance** (`0` par défaut), puis une `ConditionRange` qui le référence, à glisser dans **Conditions**. La scène contient un `RangeChecker` avec **Player** assigné. En 2D, le joueur et l'objet ont le même Z.
+3. Assignez l'action de l'Input System dans **Interact Action**. L'action `Interact` créée par Unity a une interaction `Hold` : retirez-la pour réagir dès l'appui. Le composant active l'action si personne ne l'a fait et ne la désactive jamais, car elle peut être partagée.
 
 Pour un écran tactile, un bouton propre à l'objet appelle `InteractionTriggerInput.Interact()`. Pour un seul bouton de HUD commun à tous les objets, utilisez le composant `On-Screen Button` de l'Input System sur la même commande que l'action.
 
-⚠ Sans zone ni condition, la touche fonctionne de partout.
+⚠ Sans zone ni condition, la touche fonctionne de partout. Un appui atteint tous les objets à portée, pas seulement le plus proche.
 
 ## Joueur créé en cours de jeu
 
 `RangeChecker` mesure la distance au joueur. S'il est créé ou remplacé pendant la partie :
 
 ```csharp
+using MyUnityPackage.Toolkit;
+
 ServiceLocator.GetService<RangeChecker>().SetPlayer(joueur.transform);
 ```
 
-`SetPlayer(null)` met tout le monde hors de portée.
+Avec `SetPlayer(null)`, ou tant que le joueur est inactif, tout le monde est hors de portée.
+
+Un objet gardé d'une scène à l'autre se réinscrit auprès du `RangeChecker` de la nouvelle scène avec `RangeHandler.RegisterToRangeChecker()`.
 
 ## Méthodes Disponibles
 
@@ -104,32 +108,23 @@ protected event Action onExitAction;        // Joueur sort
 protected event Action onInteractAction;    // Joueur interagit
 ```
 
-## Exemple : Porte Simple
+## Exemple : une porte, sans script
 
-```csharp
-public class InteractionPorte : AInteractable
-{
-    [SerializeField] private Animator animatorPorte;
-    [SerializeField] private float dureeOuverture = 2f;
-    
-    protected override void Init()
-    {
-        onInteractAction += OuvrirPorte;
-    }
-    
-    private void OuvrirPorte()
-    {
-        animatorPorte.SetTrigger("Ouvrir");
-        StartCoroutine(AttendreOuverture());
-    }
-    
-    private IEnumerator AttendreOuverture()
-    {
-        yield return new WaitForSeconds(dureeOuverture);
-        EndInteraction();
-    }
-}
-```
+1. Ajoutez une `SimpleAction` sur la porte.
+2. **On Interaction Started** : glissez l'Animator de la porte, choisissez `Animator.SetTrigger` et tapez `Ouvrir`.
+3. **Action Delay** : la durée de l'animation. Le joueur ne peut pas réinteragir avant la fin.
+
+Écrivez une classe fille d'`AInteractable` quand un `UnityEvent` ne suffit pas (voir « Structure de Base »).
+
+## À savoir
+
+- **Layer Mask d'une zone** : tous les colliders de ces layers comptent, triggers compris. Mettez par exemple le rayon d'un aimant à pièces sur un autre layer que le joueur.
+- **Figer le joueur dans une zone** : couper son collider, son CharacterController ou sa physique le fait sortir, puis rentrer.
+- **Cacher le joueur** : s'il doit ressortir avec la même interaction, masquez ses visuels au lieu de désactiver son GameObject.
+- **Objet poolé** : déplacez-le avant de l'activer, sinon il réagit à son ancienne place.
+- **Ordre d'exécution** : les interactions s'exécutent après les autres scripts (ordre 100). N'appelez pas `OnInteract()` depuis un `Start()` ou un `OnEnable()` : il serait ignoré.
+- **Action map désactivée** : un `InteractionTriggerInput` activé pendant ce temps réactive son action.
+- **Condition détruite** : elle est ignorée, comme si elle était remplie.
 
 ## Bonnes Pratiques
 

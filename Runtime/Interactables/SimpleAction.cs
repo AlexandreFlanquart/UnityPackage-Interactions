@@ -18,14 +18,13 @@ namespace MyUnityPackage.Interactions
     /// Setup:
     /// - Configure OnInteractionStarted event with desired callbacks
     /// - Set actionDelay to control how long the action takes to complete
-    /// - Add this to an object with AInteractable component
     /// </summary>
     public class SimpleAction : AInteractable
     {
-        /// <summary>UnityEvent invoked when player interacts with this object</summary>
+        [Tooltip("What happens when the player interacts.")]
         [SerializeField] protected UnityEvent OnInteractionStarted = default;
-        
-        /// <summary>How long to wait (in seconds) before the action completes. Controls interaction duration</summary>
+
+        [Tooltip("Duration of the interaction, in seconds. The player can interact again only once it is over.")]
         [SerializeField] protected float actionDelay = 1f;
 
         /// <summary>Delay in progress, ends the interaction</summary>
@@ -52,11 +51,7 @@ namespace MyUnityPackage.Interactions
             waitDelay = StartCoroutine(WaitDelay(actionDelay));
         }
 
-        /// <summary>
-        /// Waits for the specified delay, then ends the interaction.
-        /// Override this or use actionDelay to control interaction duration.
-        /// </summary>
-        /// <param name="delay">How many seconds to wait before completing</param>
+        /// <summary>Waits for the specified delay, then ends the interaction</summary>
         private IEnumerator WaitDelay(float delay)
         {
             yield return new WaitForSeconds(delay);

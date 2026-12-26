@@ -10,7 +10,7 @@ namespace MyUnityPackage.Interactions
     /// </summary>
     public abstract class AZoneTrigger : AInteractionTrigger
     {
-        [Tooltip("Layers that can trigger the interaction (typically the player's).")]
+        [Tooltip("Layers that can trigger the interaction (typically the player's). Nothing by default: the trigger then never reacts. All the colliders on these layers count, triggers included.")]
         [SerializeField] private LayerMask layerMask;
 
         /// <summary>Event fired when the player enters</summary>
@@ -27,6 +27,11 @@ namespace MyUnityPackage.Interactions
         /// physics keeps calling it, and will not report them again when it is enabled
         /// </summary>
         private readonly List<Component> occupants = new List<Component>();
+
+        /// <summary>
+        /// Trigger collider of a 3D zone. Null when not needed: 2D physics reports every exit, and a contact has no volume
+        /// </summary>
+        protected Collider zoneCollider;
 
         /// <inheritdoc/>
         public override bool? IsPlayerInside => isActiveAndEnabled && occupants.Count > 0;
@@ -81,19 +86,21 @@ namespace MyUnityPackage.Interactions
             if (IsPlayerInside == true) onInteract?.Invoke();
         }
 
-        /// <summary>3D physics reports no exit for a collider deactivated or destroyed while inside</summary>
+        /// <summary>3D physics reports no exit for a collider turned off or destroyed while inside, even if it is turned on again elsewhere</summary>
         private void RemoveLostOccupants()
         {
             for (int i = occupants.Count - 1; i >= 0; i--)
             {
-                if (!IsColliderActive(occupants[i])) occupants.RemoveAt(i);
+                if (!CanBeInside(occupants[i])) occupants.RemoveAt(i);
             }
         }
 
-        private static bool IsColliderActive(Component other)
+        private bool CanBeInside(Component other)
         {
             if (other == null || !other.gameObject.activeInHierarchy) return false;
-            return other is Collider collider3D ? collider3D.enabled : ((Behaviour)other).enabled;
+            if (!(other is Collider collider3D)) return ((Behaviour)other).enabled;
+            if (zoneCollider == null) return collider3D.enabled;
+            return collider3D.enabled && zoneCollider.enabled && zoneCollider.bounds.Intersects(collider3D.bounds);
         }
     }
 }

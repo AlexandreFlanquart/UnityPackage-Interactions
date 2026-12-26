@@ -15,7 +15,7 @@ namespace MyUnityPackage.Interactions
     ///
     /// Setup:
     /// - Collider2D must have "Is Trigger" = true
-    /// - Player object must have a non-trigger Collider2D and Rigidbody2D
+    /// - Player object must have a Collider2D and a Rigidbody2D
     /// - Set layerMask to match player's layer
     /// - Use for 2D games with proximity-based interactions
     /// - Use a single trigger collider per zone

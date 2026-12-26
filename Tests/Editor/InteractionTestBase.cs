@@ -83,6 +83,7 @@ namespace MyUnityPackage.Interactions.Tests
         public int Exits { get; private set; }
         public int Interacts { get; private set; }
         public int Enables { get; private set; }
+        public int Disables { get; private set; }
         public bool IsEnabled => isEnable;
 
         /// <summary>Extra code run on exit, to test reentrant calls</summary>
@@ -98,6 +99,7 @@ namespace MyUnityPackage.Interactions.Tests
             };
             onInteractAction += () => Interacts++;
             onEnableAction += () => Enables++;
+            onDisableAction += () => Disables++;
         }
 
         public IEnumerator EndRoutine() => EndInteractionCoroutine();
@@ -106,14 +108,8 @@ namespace MyUnityPackage.Interactions.Tests
 
     public class TestCondition : ACondition
     {
-        public void SetMet(bool met)
-        {
-            isReady = met;
-            OnConditionMet(met);
-        }
-
+        public void SetMet(bool met) => OnConditionMet(met);
         public void TurnOff() => ResetReadyState();
-        protected override bool EvaluateCondition() => isReady;
     }
 
     /// <summary>Trigger without presence, like a click.</summary>

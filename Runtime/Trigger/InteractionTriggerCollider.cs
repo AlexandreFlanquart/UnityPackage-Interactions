@@ -14,7 +14,7 @@ namespace MyUnityPackage.Interactions
     ///
     /// Setup:
     /// - Requires Collider (not trigger) on this object and player
-    /// - Both objects need Rigidbody (this can be kinematic)
+    /// - At least one of the two needs a non-kinematic Rigidbody
     /// - Set layerMask to match player's layer
     /// - Use for 3D gameplay interactions (pushing, running into NPCs, etc.)
     ///

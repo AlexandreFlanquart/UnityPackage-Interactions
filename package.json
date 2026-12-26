@@ -5,6 +5,9 @@
   "description": "A comprehensive Unity package providing a flexible and extensible interaction system. Supports multiple interaction types including click, hover, and custom interactions with easy-to-use components and event handlers for enhanced user experience in Unity applications.",
   "unity": "6000.0",
   "dependencies": {
+    "com.unity.ugui": "2.0.0",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.physics2d": "1.0.0"
   },
   "author": {
     "name": "Alexandre Flanquart"

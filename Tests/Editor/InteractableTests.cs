@@ -1,5 +1,7 @@
+using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace MyUnityPackage.Interactions.Tests
 {
@@ -139,6 +141,100 @@ namespace MyUnityPackage.Interactions.Tests
             interactable.gameObject.SetActive(true);
             Send(interactable, "OnEnable");
             Assert.IsTrue(interactable.IsEnabled);
+        }
+
+        [Test]
+        public void ConditionLostWhileInactive_BlocksTheInteractionAtOnce()
+        {
+            var trigger = Create<TestTrigger>();
+            var condition = Create<TestCondition>();
+            condition.SetMet(true);
+            TestInteractable interactable = CreateInteractable(trigger: trigger, conditions: condition);
+            Send(interactable, "Start");
+
+            Send(interactable, "OnDisable");
+            condition.SetMet(false);
+            Send(interactable, "OnEnable");
+            trigger.Interact();
+
+            Assert.AreEqual(0, interactable.Interacts);
+        }
+
+        [Test]
+        public void Once_ArmedAgainDuringItsLastFrame_StaysEnabled()
+        {
+            var trigger = Create<TestTrigger>();
+            TestInteractable interactable = CreateInteractable(once: true, trigger: trigger);
+            Send(interactable, "Start");
+            trigger.Interact();
+            IEnumerator end = interactable.EndRoutine();
+            end.MoveNext();
+
+            interactable.Disable();
+            interactable.ResetInteractionState();
+            interactable.Enable();
+            end.MoveNext();
+
+            Assert.IsTrue(interactable.IsEnabled);
+        }
+
+        [Test]
+        public void Once_DeactivatedBeforeItsEnd_IsDisabledForGood()
+        {
+            var trigger = Create<TestTrigger>();
+            TestInteractable interactable = CreateInteractable(once: true, trigger: trigger);
+            Send(interactable, "Start");
+            trigger.Interact();
+
+            Send(interactable, "OnDisable");
+
+            Assert.AreEqual(1, interactable.Exits);
+            Assert.AreEqual(1, interactable.Disables);
+        }
+
+        [Test]
+        public void Manual_ComesBackAsItWasLeft()
+        {
+            TestInteractable interactable = CreateInteractable(Manual, trigger: Create<TestTrigger>());
+            Send(interactable, "Start");
+            interactable.Enable();
+
+            Send(interactable, "OnDisable");
+            Send(interactable, "OnEnable");
+            Assert.IsTrue(interactable.IsEnabled);
+
+            Send(interactable, "OnDisable");
+            interactable.Disable();
+            Send(interactable, "OnEnable");
+            Assert.IsFalse(interactable.IsEnabled);
+        }
+
+        [Test]
+        public void WithoutTrigger_EntersBeforeEachInteraction()
+        {
+            var condition = Create<TestCondition>();
+            TestInteractable interactable = CreateInteractable(conditions: condition);
+            Send(interactable, "Start");
+
+            condition.SetMet(true);
+            End(interactable);
+
+            Assert.AreEqual(2, interactable.Enters);
+            Assert.AreEqual(2, interactable.Interacts);
+        }
+
+        [Test]
+        public void Pointer_OnlyTheLeftButtonInteracts()
+        {
+            var pointer = Create<InteractionTriggerPointer>();
+            TestInteractable interactable = CreateInteractable(trigger: pointer);
+            Send(interactable, "Start");
+
+            pointer.OnPointerClick(new PointerEventData(null) { button = PointerEventData.InputButton.Right });
+            Assert.AreEqual(0, interactable.Interacts);
+
+            pointer.OnPointerClick(new PointerEventData(null) { button = PointerEventData.InputButton.Left });
+            Assert.AreEqual(1, interactable.Interacts);
         }
 
         [Test]

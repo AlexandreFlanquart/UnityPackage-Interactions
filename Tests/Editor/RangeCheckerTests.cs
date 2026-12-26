@@ -155,6 +155,61 @@ namespace MyUnityPackage.Interactions.Tests
         }
 
         [Test]
+        public void InactivePlayer_PutsEveryoneOutOfRange_UntilItIsBackAtTheSamePlace()
+        {
+            _player.position = Vector3.zero;
+            RangeHandler handler = CreateHandler();
+
+            _player.gameObject.SetActive(false);
+            Check();
+            Assert.IsFalse(handler.InRange);
+
+            _player.gameObject.SetActive(true);
+            Check();
+            Assert.IsTrue(handler.InRange);
+        }
+
+        [Test]
+        public void HandlerRegisteredWhileThePlayerIsInactive_IsMeasuredOnceItIsBack()
+        {
+            _player.position = Vector3.zero;
+            Check();
+
+            _player.gameObject.SetActive(false);
+            RangeHandler handler = CreateHandler();
+            Assert.IsFalse(handler.InRange);
+
+            _player.gameObject.SetActive(true);
+            Check();
+            Assert.IsTrue(handler.InRange);
+        }
+
+        [Test]
+        public void ReplacedChecker_IsFoundWhenTheHandlerIsEnabledAgain()
+        {
+            _player.position = Vector3.zero;
+            var handler = Create<RangeHandler>();
+            Set(handler, "maxDistance", Range);
+            Send(_checker, "Awake");
+            Send(handler, "Start");
+            Send(handler, "OnDisable");
+            Object.DestroyImmediate(_checker.gameObject);
+
+            _checker = Create<RangeChecker>();
+            Set(_checker, "player", _player);
+            Send(_checker, "Awake");
+            try
+            {
+                Send(handler, "OnEnable");
+                Assert.IsTrue(handler.InRange);
+            }
+            finally
+            {
+                ServiceLocator.RemoveService<RangeChecker>(_checker);
+            }
+        }
+
+        [Test]
         public void StopCalculating_FreezesTheRanges_UntilStartCalculating()
         {
             RangeHandler handler = CreateHandler();

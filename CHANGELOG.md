@@ -1,3 +1,33 @@
+## [Unreleased]
+
+⚠️ Breaking:
+- `ACondition.OnConditionMet(bool)` keeps its argument as the state of the condition. Migration: pass the state before the `shouldBeTrue` inversion, e.g. `isReady`, never `CheckCondition()`
+- `AInteractable.isConditionsReady` and `isRequiredConditionsActives` are read-only and always up to date. Migration: remove the lines that assign them
+- `AInteractable` runs after the other scripts (execution order 100), so do the `Awake`, `OnEnable`, `Start` and `Update` of its subclasses. Migration: do not call `OnInteract()` from the `Start` or `OnEnable` of another script
+- `InteractionTriggerPointer` only reacts to a left click or a touch. Migration: none, unless a right or middle click was used
+- `Manual` interactables come back as they were left when their object is deactivated then reactivated. They used to come back disabled. Migration: call `Disable()` before deactivating the object to keep it off
+- `RangeChecker`: an inactive player is out of range of everything. The ranges used to be frozen. Migration: to keep them, hide the visuals of the player instead of deactivating it
+- Interactables without a trigger play `EnterEffect` before each interaction, including the repeated ones. Migration: none, unless an `AEffect` must play once
+
+### Added
+- Tooltips on every field of the Inspector
+- `com.unity.ugui` and the 2D and 3D physics modules are declared in `package.json`
+- EditMode tests for the fixes below
+
+### Changed
+- `AEffect`: the five methods are optional, override only the ones you need
+- `ACondition`: `EvaluateCondition()` is optional, it returns `isReady` by default
+- `AInteractionTrigger`: `onEnter` and `onExit` are optional, for a trigger without an enter phase
+- TextMeshPro is no longer referenced by the assembly
+
+### Fixed
+- Conditions already met, or inverted (`shouldBeTrue` off), are taken into account at start and at each reactivation, and a condition lost while the object was inactive blocks the interaction at once
+- A `once` interaction deactivated before its end is disabled for good, and one re-armed during its last frame stays enabled
+- 3D zones: the player exits when teleported with its collider turned off and on in the same frame, or when only the collider of the zone is turned off
+- `RangeHandler` finds a `RangeChecker` created or replaced after its own `Start()` once it is enabled again
+- Docs: the walkthrough "come closer, then press a key" lists every setting, and known limits are described
+- Samples: `Interact` reacts at once (no more `Hold`), the level is announced once per change and read at start, `InputManager` and `PlayerMovement` clean up when the scene changes, and the broken prefab `InteractionCollide Variant` is removed
+
 ## [1.0.6] - 2026-12-24
 
 ⚠️ Breaking (no API removed, three behaviours change):
@@ -63,6 +93,10 @@
 - `isEnable` is now a read-only computed property for subclasses
 
 ## [1.0.3] - 2026-04-07
+
+⚠️ Breaking:
+- `ACondition`: override `EvaluateCondition()` instead of `CheckCondition()`, which now applies `shouldBeTrue` by itself
+
 ### Fixed
 - Fix interactions when disable/enable
 
@@ -70,6 +104,13 @@
 - Remove unused UI
 
 ## [1.0.2] - 2026-01-26
+
+⚠️ Breaking:
+- UnityPackage-Toolkit is required
+- `AEffect`: `OnEnable`, `OnDisable`, `OnEnter`, `OnExit` and `OnInteract` are renamed `ActivateEffect`, `DeactivateEffect`, `EnterEffect`, `ExitEffect` and `InteractEffect`
+- `RangeChecker.GetInstance()` is replaced by `ServiceLocator.GetService<RangeChecker>()`
+- `AInteractable`: the new activation type `OnEnable` takes the saved value of `Manual`. Migration: set the interactables saved as `Manual` with 1.0.1 back to `Manual`
+
 ### Added
 - Sample scene 2D
 - 2D interactions
@@ -95,7 +136,6 @@
 [1.0.6]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/v1.0.6
 [1.0.5]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/v1.0.5
 [1.0.4]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/v1.0.4
-[1.0.3]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/1.0.3
 [1.0.2]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/1.0.2
 [1.0.1]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/1.0.1
 [1.0.0]:https://github.com/AlexandreFlanquart/UnityPackage-Interactions/releases/tag/1.0.0

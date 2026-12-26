@@ -12,30 +12,29 @@ namespace MyUnityPackage.Interactions
     /// 1. RangeChecker periodically calls CheckRange() with calculated distance
     /// 2. CheckRange() determines if player is in range (distance <= maxDistance)
     /// 3. When state changes (enter/exit range), fires onRangeEnter or onRangeExit
-    /// 4. Every frame while in range, fires onPlayerMoveInRange with current distance
-    /// 5. Systems like ConditionRange and InteractionIconEffect use these events
-    /// 
+    /// 4. At each measure while in range, fires onPlayerMoveInRange with current distance
+    /// 5. ConditionRange uses these events
+    ///
     /// Setup:
     /// - Add to object you want to track proximity for
-    /// - rangeCheckerRegisterType: Auto = registers automatically, Manual = register via script
-    /// - Set center (defaults to this object's transform)
-    /// - Set maxDistance for interaction range
+    /// - Set maxDistance (0 by default: never in range). The Z axis counts, even in 2D
+    /// - One RangeChecker must exist in the scene
     /// </summary>
     public class RangeHandler : MonoBehaviour
     {
         /// <summary>Controls how this handler registers with RangeChecker system</summary>
         private enum RangeCheckerRegisterType { Auto, Manual }
         
-        /// <summary>Registration mode (Auto = automatic, Manual = code-controlled)</summary>
+        [Tooltip("Auto: registers to the RangeChecker by itself. Manual: by code, with RegisterToRangeChecker().")]
         [SerializeField] private RangeCheckerRegisterType rangeCheckerRegisterType = RangeCheckerRegisterType.Auto;
-        
-        /// <summary>Center point for distance calculations (defaults to this transform if null)</summary>
+
+        [Tooltip("Point the distance is measured from. Empty: this object.")]
         [SerializeField] private Transform center;
-        
-        /// <summary>Maximum distance for player to be considered "in range" (in units)</summary>
+
+        [Tooltip("The player is in range up to this distance, in units (cyan sphere in the Scene view). The Z axis counts, even in 2D.")]
         [SerializeField] private float maxDistance;
 
-        /// <summary>If true, this handler's distance is recalculated every check even when the player hasn't moved (for moving targets, e.g. patrolling NPCs)</summary>
+        [Tooltip("Check for an object that moves (e.g. a patrolling NPC): the distance is measured even while the player stands still.")]
         [SerializeField] private bool isMovingTarget = false;
 
         /// <summary>Fired when player enters the interaction range</summary>
@@ -44,7 +43,7 @@ namespace MyUnityPackage.Interactions
         /// <summary>Fired when player exits the interaction range</summary>
         public event Action onRangeExit;
         
-        /// <summary>Fired every check while player is in range. Parameter: current distance from player</summary>
+        /// <summary>Fired at each measure while player is in range (player or target moving). Parameter: current distance from player</summary>
         public event Action<float> onPlayerMoveInRange;
 
         /// <summary>Is player currently within range?</summary>
@@ -64,25 +63,21 @@ namespace MyUnityPackage.Interactions
 
         private RangeChecker rangeChecker;
 
+        /// <summary>True once Start() has made the first registration</summary>
+        private bool hasStarted;
+
         /// <summary>Initialize: register automatically if set to Auto mode</summary>
         void Start()
         {
-            if (!TryResolveRangeChecker())
-            {
-                MUPLogger.Warning($"RangeHandler on '{gameObject.name}': no RangeChecker found in scene.", this);
-                return;
-            }
-
-            if (rangeCheckerRegisterType == RangeCheckerRegisterType.Auto)
-            {
-                RegisterToRangeChecker();
-            }
+            hasStarted = true;
+            if (rangeCheckerRegisterType == RangeCheckerRegisterType.Auto) RegisterToRangeChecker();
         }
-        
+
         /// <summary>Re-register when enabled (in case disabled/enabled during gameplay)</summary>
         void OnEnable()
         {
-            if(rangeChecker == null)return;
+            // Looked for again: it may have been created or replaced meanwhile. Not before Start(), which registers first
+            if (rangeChecker == null && !(hasStarted && TryResolveRangeChecker())) return;
 
             if (rangeCheckerRegisterType == RangeCheckerRegisterType.Auto)
             {

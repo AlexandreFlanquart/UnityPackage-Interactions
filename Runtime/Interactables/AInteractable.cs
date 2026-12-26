@@ -10,40 +10,41 @@ namespace MyUnityPackage.Interactions
     /// Manages the complete interaction lifecycle: activation, conditions, triggers, and effects.
     ///
     /// Workflow:
-    /// 1. OnStart or Manual activation: interaction becomes enabled/disabled
+    /// 1. Activation (OnStart, OnEnable or Manual): interaction becomes available
     /// 2. Conditions monitored: when all required conditions are met, interaction is ready
     /// 3. Trigger detected: player enters zone, clicks, or collides (depends on trigger type)
     /// 4. Interaction execute: all effects fire (enter, interact, exit) in sequence
     /// 5. Once complete: interaction can repeat or disable (depends on "once" setting)
     ///
     /// Key Events:
-    /// - onEnter: Player can interact (conditions met + player nearby)
+    /// - onEnter: Player enters (required conditions met + player nearby)
     /// - onInteract: Player actively interacts (click, collision, etc.)
     /// - onExit: Player no longer can interact (left zone, condition failed)
     ///
     /// Setup:
-    /// - Optionally Assign a Trigger (IInteractionTrigger: Zone, Pointer, Collider, etc.)
+    /// - Optionally Assign a Trigger (AInteractionTrigger: Zone, Pointer, Collider, etc.)
     /// - Optionally Assign Effects to execute (visual, audio, logic feedback)
     /// - Optionally assign Conditions that must pass (proximity, item possession, etc.)
     /// </summary>
+    [DefaultExecutionOrder(100)] // After the conditions and triggers: they must be up to date when it starts or is reactivated
     public abstract class AInteractable : MonoBehaviour
     {
-        /// <summary>Controls when this interaction becomes active (OnStart = automatic, Manual = via code)</summary>
+        [Tooltip("OnStart: at start, then each time the object is reactivated. OnEnable: only when the object is reactivated, not the first time. Manual: by code, with Enable().")]
         [SerializeField] private ActivationType activationType = ActivationType.OnStart;
 
-        /// <summary>Delay in seconds before interaction becomes active after scene starts</summary>
+        [Tooltip("Seconds to wait before an automatic activation (OnStart, OnEnable).")]
         [SerializeField] private float delay = default;
 
-        /// <summary>If true, interaction can only be used once then disables. If false, repeats indefinitely</summary>
+        [Tooltip("Can be used only once. Unchecked: can be repeated.")]
         [SerializeField] private bool once = true;
 
-        /// <summary>The trigger that detects player actions (zone enter, click, collision, etc.)</summary>
+        [Tooltip("Detects the player (zone, click, key...). Empty: interacts as soon as all the conditions are met.")]
         [SerializeField] protected AInteractionTrigger interactionTrigger;
 
-        /// <summary>Array of effects to execute at different interaction stages (enter/interact/exit)</summary>
+        [Tooltip("Played at each stage: activate, enter, interact, exit, deactivate. Put an effect that disables this interactable last.")]
         [SerializeField] private AEffect[] effects;
 
-        /// <summary>Array of conditions that must be satisfied before interaction can proceed</summary>
+        [Tooltip("All must be met to interact. Put them on this object or its children.")]
         [SerializeField] private ACondition[] conditions;
 
         /// <summary>
@@ -113,7 +114,7 @@ namespace MyUnityPackage.Interactions
         /// <summary>
         /// When should this interaction become active.
         /// OnStart: at the first Start() and at every reactivation. OnEnable: at every reactivation, but not the first time.
-        /// Manual: only through Enable().
+        /// Manual: through Enable(), then comes back as it was left when the object is deactivated and reactivated.
         /// </summary>
         private enum ActivationType { OnStart, OnEnable, Manual }
 
@@ -121,11 +122,8 @@ namespace MyUnityPackage.Interactions
         private bool CanEnterFromConditions =>
             (interactionTrigger != null ? interactionTrigger.IsPlayerInside : null) ?? hasConditions;
 
-        /// <summary>
-        /// Checks if all conditions are currently satisfied (for any condition type).
-        /// Used to determine if interaction can proceed.
-        /// </summary>
-        protected bool isConditionsReady;
+        /// <summary>Same as IsConditionsReady</summary>
+        protected bool isConditionsReady => IsConditionsReady;
 
         /// <summary>
         /// Property that evaluates if all conditions are ready.
@@ -136,20 +134,16 @@ namespace MyUnityPackage.Interactions
             get
             {
                 if (conditions == null || conditions.Length == 0) return true;
-                bool isReady = true;
                 for (int i = 0; i < conditions.Length; i++)
                 {
-                    if (conditions[i] == null) continue;
-                    if (!conditions[i].CheckCondition()) isReady = false;
+                    if (conditions[i] != null && !conditions[i].CheckCondition()) return false;
                 }
-                return isReady;
+                return true;
             }
         }
 
-        /// <summary>
-        /// stock IsRequiredConditionsActives property that checks if all REQUIRED conditions are satisfied.
-        /// </summary>
-        protected bool isRequiredConditionsActives;
+        /// <summary>Same as IsRequiredConditionsActives</summary>
+        protected bool isRequiredConditionsActives => IsRequiredConditionsActives;
 
         /// <summary>
         /// Property that evaluates if all REQUIRED conditions are ready.
@@ -192,14 +186,9 @@ namespace MyUnityPackage.Interactions
         {
             Init();
 
-            state = LifecycleState.Disabled;
-
             // Cache trigger and condition presence
             hasTrigger = interactionTrigger != null;
             hasConditions = conditions != null && conditions.Length > 0;
-
-            isConditionsReady = IsConditionsReady;
-            isRequiredConditionsActives = IsRequiredConditionsActives;
 
             hasInitialized = true;
             SubscribeEvents();
@@ -214,8 +203,8 @@ namespace MyUnityPackage.Interactions
 
         /// <summary>
         /// Re-subscribe to events and re-activate when GameObject is re-enabled.
-        /// Activates for OnStart and OnEnable types. Manual type requires explicit Enable() call,
-        /// which may have been received while the GameObject was inactive.
+        /// Activates for OnStart and OnEnable types. Manual type comes back as it was left,
+        /// or as Enable() / Disable() asked while the GameObject was inactive.
         /// </summary>
         protected virtual void OnEnable()
         {
@@ -231,10 +220,15 @@ namespace MyUnityPackage.Interactions
         /// Fires exit effects if disabled mid-interaction or while player was in zone,
         /// then unsubscribes all events to prevent memory leaks.
         /// Note: intentionally does NOT fire DeactivateEffect/onDisableAction — that pair
-        /// belongs to the explicit Disable() API, not the Unity lifecycle.
+        /// belongs to the explicit Disable() API, not the Unity lifecycle — except for a used-up "once" interaction.
         /// </summary>
         protected virtual void OnDisable()
         {
+            // Used up, but deactivated before its end: nothing would disable it later
+            if (hasCompletedOnce) Disable();
+            // Manual: nobody else would enable it again with the object
+            if (activationType == ActivationType.Manual && isEnable) requestedEnable = true;
+
             // State first: an exit effect calling Disable() must not exit a second time
             bool mustExit = state == LifecycleState.Entered || state == LifecycleState.Interacting;
             state = LifecycleState.Disabled;
@@ -264,7 +258,7 @@ namespace MyUnityPackage.Interactions
 
             if (interactionTrigger != null)
             {
-                interactionTrigger.onInteract += OnInteractTrigger;
+                interactionTrigger.onInteract += OnInteract;
                 interactionTrigger.onEnter += OnEnterTrigger;
                 interactionTrigger.onExit += OnExitTrigger;
             }
@@ -284,7 +278,7 @@ namespace MyUnityPackage.Interactions
 
             if (interactionTrigger != null)
             {
-                interactionTrigger.onInteract -= OnInteractTrigger;
+                interactionTrigger.onInteract -= OnInteract;
                 interactionTrigger.onEnter -= OnEnterTrigger;
                 interactionTrigger.onExit -= OnExitTrigger;
             }
@@ -302,9 +296,6 @@ namespace MyUnityPackage.Interactions
         /// <param name="conditionMet">True if the condition that changed is now met, false otherwise</param>
         public void OnConditionChanged(bool conditionMet)
         {
-            isConditionsReady = IsConditionsReady;
-            isRequiredConditionsActives = IsRequiredConditionsActives;
-
             // If conditions became ready, enter the interaction zone
             if (conditionMet && state == LifecycleState.Ready && isRequiredConditionsActives && CanEnterFromConditions)
             {
@@ -319,18 +310,6 @@ namespace MyUnityPackage.Interactions
 
             // If no trigger exists and all conditions ready, auto-interact (condition-driven interaction)
             if (conditionMet && state == LifecycleState.Entered && isConditionsReady && !hasTrigger)
-            {
-                OnInteract();
-            }
-        }
-
-        /// <summary>
-        /// Called when trigger detects interaction (click, collision, etc.).
-        /// Only executes if all conditions are satisfied.
-        /// </summary>
-        private void OnInteractTrigger()
-        {
-            if (isConditionsReady)
             {
                 OnInteract();
             }
@@ -364,6 +343,8 @@ namespace MyUnityPackage.Interactions
         /// </summary>
         public void OnInteract()
         {
+            if (!isConditionsReady) return;
+
             // Diagnose soft-locks: if a new interact is blocked because the previous
             // interaction never ended, the subclass most likely forgot EndInteraction().
             if (state == LifecycleState.Interacting)
@@ -375,7 +356,6 @@ namespace MyUnityPackage.Interactions
             if (state != LifecycleState.Ready && state != LifecycleState.Entered) return;
             // Used up, but back to Ready through an explicit OnExit()
             if (once && hasCompletedOnce) return;
-            if (!isConditionsReady) return;
 
             // State first: acts as the re-entrancy lock for the whole method.
             state = LifecycleState.Interacting;
@@ -396,8 +376,8 @@ namespace MyUnityPackage.Interactions
         }
 
         /// <summary>
-        /// Called when player enters interaction zone and all conditions are satisfied.
-        /// Fires EnterEffect() on all effects and marks state as entered.
+        /// Enters the interaction: fires EnterEffect() on all effects and marks state as entered.
+        /// Does not check the conditions, unlike OnInteract().
         /// Ignored unless the interaction is Ready (blocks re-entry mid-interaction and
         /// during the end-of-interaction wind-down frame).
         /// </summary>
@@ -451,20 +431,13 @@ namespace MyUnityPackage.Interactions
             // the state, e.g. a reentrant Disable(): respect it).
             if (state == LifecycleState.Ready) state = LifecycleState.WindingDown;
             yield return null;
-            if (state == LifecycleState.WindingDown) state = LifecycleState.Ready;
+            // Disabled, or enabled again, meanwhile
+            if (state != LifecycleState.WindingDown) yield break;
 
-            if (state == LifecycleState.Disabled) yield break; // externally disabled meanwhile
-
-            if (once)
-            {
-                // One-time interaction: disable after use (hasCompletedOnce was set in OnInteract())
-                Disable();
-            }
-            else
-            {
-                // Repeating interaction: check if should auto-interact or re-enter
-                CheckIfAlreadyReady();
-            }
+            state = LifecycleState.Ready;
+            // Not "once": a handler of onExitAction may have re-armed it (ResetInteractionState())
+            if (hasCompletedOnce) Disable();
+            else CheckIfAlreadyReady();
         }
 
         /// <summary>
@@ -512,22 +485,14 @@ namespace MyUnityPackage.Interactions
         private IEnumerator CheckIfAlreadyReadyNextFrame()
         {
             yield return null;
-            isConditionsReady = IsConditionsReady;
-            isRequiredConditionsActives = IsRequiredConditionsActives;
             CheckIfAlreadyReady();
         }
 
-        /// <summary>Enters (or interacts, without a trigger) if the conditions are already met and the player already inside</summary>
+        /// <summary>Enters if the conditions are already met and the player already inside, then interacts if there is no trigger</summary>
         public void CheckIfAlreadyReady()
         {
-            if (isConditionsReady && !hasTrigger)
-            {
-                OnInteract();
-            }
-            else if (isRequiredConditionsActives && CanEnterFromConditions)
-            {
-                OnEnter();
-            }
+            if (isRequiredConditionsActives && CanEnterFromConditions) OnEnter();
+            if (isConditionsReady && !hasTrigger) OnInteract();
         }
 
         /// <summary>

@@ -15,11 +15,10 @@ namespace MyUnityPackage.Interactions
     ///
     /// Setup:
     /// - Collider must have "Is Trigger" = true
-    /// - Player object must have a non-trigger Collider and Rigidbody
+    /// - Player object must have a Collider and a Rigidbody, or a CharacterController
     /// - Set layerMask to match player's layer
     /// - Use for 3D games with proximity-based interactions
-    /// - Use a single trigger collider per zone
-    /// - To turn the zone off, disable this component or its GameObject: 3D physics reports no exit when only the collider is disabled
+    /// - Use a single trigger collider per zone, on this same object
     ///
     /// Note: For 2D games, use InteractionTriggerZone2D instead
     /// Note: For collision-based (non-trigger) interactions, use InteractionTriggerCollider
@@ -27,6 +26,8 @@ namespace MyUnityPackage.Interactions
     /// </summary>
     public class InteractionTriggerZone : AZoneTrigger
     {
+        void Awake() => zoneCollider = System.Array.Find(GetComponents<Collider>(), c => c.isTrigger);
+
         /// <summary>Called by physics when an object enters this trigger zone</summary>
         void OnTriggerEnter(Collider other)
         {

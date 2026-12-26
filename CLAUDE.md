@@ -27,7 +27,8 @@ Docs/                   Interactions, Conditions, Effects
 
 - **One lifecycle.** `AInteractable.state` is the only source of truth: Disabled, Ready, Entered, Interacting, WindingDown. Only the public lifecycle methods change it, and each one re-checks it after calling effects or events, which may have changed it.
 - **Who decides that the player entered.** `AInteractionTrigger.IsPlayerInside`: `true` / `false` for a trigger that tracks a presence (zones), `null` for the others (click, vision): the conditions are then enough. A new trigger only overrides it if it tracks a presence.
-- **Conditions store the raw state.** `isReady` and `EvaluateCondition()` are before inversion. Only `CheckCondition()` applies `shouldBeTrue`, and `onConditionMet` sends its result. A condition calls `ResetReadyState()` in `OnDisable()`.
-- **3D physics reports no exit** for a collider deactivated or destroyed inside a zone: `AZoneTrigger.FixedUpdate` drops it. 2D physics does report it.
+- **Interactables run last.** `[DefaultExecutionOrder(100)]` on `AInteractable`: the conditions and triggers it reads at start or reactivation are already up to date. It reads the conditions live, never a cached copy.
+- **Conditions store the raw state.** `OnConditionMet(state)` keeps it in `isReady`, before inversion. Only `CheckCondition()` applies `shouldBeTrue`, and `onConditionMet` sends its result. A condition calls `ResetReadyState()` in `OnDisable()`.
+- **3D physics reports no exit** for a collider turned off, destroyed or teleported while off: `AZoneTrigger.FixedUpdate` drops the ones that are inactive or no longer touch the bounds of the zone. 2D physics does report it.
 - **Shared input action.** `InteractionTriggerInput` enables its action if nobody did, and never disables it.
 - Games subclass `AInteractable`, `ACondition`, `AEffect` and `AInteractionTrigger`: a new abstract member there breaks them, add a virtual one with a default.
