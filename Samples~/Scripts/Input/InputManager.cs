@@ -4,19 +4,12 @@ using UnityEngine.InputSystem;
 
 namespace MyUnityPackage.Interactions.Samples
 {
-    public enum ActionMap
-{
-    PLAYER,
-    UI
-}
-
-public class InputManager : MonoBehaviour
+    public class InputManager : MonoBehaviour
 {
     public event Action<Vector2> OnPressDirection;
     public event Action<Vector2> OnLookDirection;
 
     private PlayerControls playerControls;
-    private PlayerInput playerInput;
     private Vector2 movementInput = Vector2.zero;
     private Vector2 lookInput = Vector2.zero;
     static InputManager instance;
@@ -29,7 +22,6 @@ public class InputManager : MonoBehaviour
 
     private void Start()
     {
-        playerInput = GetComponent<PlayerInput>();
         playerControls = new PlayerControls();
 
         playerControls.Player.Enable();
@@ -39,31 +31,35 @@ public class InputManager : MonoBehaviour
         playerControls.Player.Look.canceled += LookCanceled;
     }
 
+    private void OnDestroy()
+    {
+        if (playerControls == null) return;
+
+        playerControls.Player.Disable();
+        playerControls.Dispose();
+    }
+
     public static InputManager GetInstance()
     {
         return instance;
     }
     private void MovementPerformed(InputAction.CallbackContext context)
     {
-        // Debug.Log("Movement Performed : " + context.ReadValue<Vector2>());
         movementInput = context.ReadValue<Vector2>();
     }
 
     private void MovementCanceled(InputAction.CallbackContext context)
     {
-        //Debug.Log("Movement Canceled");
         movementInput = Vector2.zero;
     }
 
     private void LookPerformed(InputAction.CallbackContext context)
     {
-        // Debug.Log("look Performed : " + context.ReadValue<Vector2>());
         lookInput = context.ReadValue<Vector2>();
     }
 
     private void LookCanceled(InputAction.CallbackContext context)
     {
-        //Debug.Log("look Canceled");
         lookInput = Vector2.zero;
     }
 

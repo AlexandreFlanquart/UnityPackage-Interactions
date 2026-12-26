@@ -6,9 +6,6 @@ namespace MyUnityPackage.Interactions.Samples
     {
         [SerializeField] private SpriteRenderer spriteRenderer;
 
-        public override void ActivateEffect() { }
-        public override void DeactivateEffect() { }
-
         public override void EnterEffect()
         {
             if (spriteRenderer == null) return;

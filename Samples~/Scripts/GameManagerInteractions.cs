@@ -56,11 +56,11 @@ namespace MyUnityPackage.Interactions.Samples
     }
     public void AddLevel()
     {
-        SetLevel(++CurrentLvl);
+        CurrentLvl++;
     }
     public void RemoveLevel()
     {
-        SetLevel(--CurrentLvl);
+        CurrentLvl--;
     }
 
 

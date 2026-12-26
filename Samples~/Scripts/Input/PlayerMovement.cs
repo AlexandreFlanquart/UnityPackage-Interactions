@@ -23,12 +23,19 @@ namespace MyUnityPackage.Interactions.Samples
         Cursor.lockState = CursorLockMode.Locked;
 
         rb = GetComponent<Rigidbody>();
-        if (rb == null) rb = GetComponent<Rigidbody>();
         yaw = transform.eulerAngles.y;
 
         // Abonnement aux événements InputManager
         InputManager.GetInstance().OnPressDirection += Move;
         InputManager.GetInstance().OnLookDirection += LookAround;
+    }
+
+    private void OnDestroy()
+    {
+        if (InputManager.GetInstance() == null) return;
+
+        InputManager.GetInstance().OnPressDirection -= Move;
+        InputManager.GetInstance().OnLookDirection -= LookAround;
     }
 
     // Déplacement du joueur (appelé par InputManager)

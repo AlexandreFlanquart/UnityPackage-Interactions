@@ -117,7 +117,7 @@ namespace MyUnityPackage.Interactions.Samples
                     ""id"": ""852140f2-7766-474d-8707-702459ba45f3"",
                     ""expectedControlType"": """",
                     ""processors"": """",
-                    ""interactions"": ""Hold(duration=0.4,pressPoint=0.5)"",
+                    ""interactions"": """",
                     ""initialStateCheck"": false
                 }
             ],
